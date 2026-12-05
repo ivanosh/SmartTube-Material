@@ -61,7 +61,7 @@ public class PlayerSettingsPresenter extends BasePresenter<Void> {
         if (!mSidebarService.isMaterialUi()) { // MATERIAL: the panel buttons come from the Material editor
             appendPlayerButtonsCategory(settingsPresenter);
         }
-        appendNetworkEngineCategory(settingsPresenter);
+        //appendNetworkEngineCategory(settingsPresenter);
         appendVideoBufferCategory(settingsPresenter);
         appendVideoZoomCategory(settingsPresenter);
         appendVideoSpeedCategory(settingsPresenter);
@@ -359,6 +359,10 @@ public class PlayerSettingsPresenter extends BasePresenter<Void> {
     private void appendMiscCategory(AppDialogPresenter settingsPresenter) {
         List<OptionItem> options = new ArrayList<>();
 
+        options.add(UiOptionItem.from(getContext().getString(R.string.live_edge),
+                option -> mPlayerTweaksData.setLiveEdgeEnabled(option.isSelected()),
+                mPlayerTweaksData.isLiveEdgeEnabled()));
+
         if (!mSidebarService.isMaterialUi()) { // MATERIAL: acts only on the old player UI
             options.add(UiOptionItem.from(getContext().getString(R.string.suggestions_horizontally_scrolled),
                     option -> mPlayerTweaksData.setSuggestionsHorizontallyScrolled(option.isSelected()),
@@ -526,8 +530,8 @@ public class PlayerSettingsPresenter extends BasePresenter<Void> {
 
         options.add(UiOptionItem.from(getContext().getString(R.string.prefer_sabr_live),
                 getContext().getString(R.string.prefer_sabr_live_desc),
-                option -> mPlayerTweaksData.setSabrLiveEnabled(option.isSelected()),
-                mPlayerTweaksData.isSabrLiveEnabled()));
+                option -> mMediaServiceData.setSabrLiveEnabled(option.isSelected()),
+                mMediaServiceData.isSabrLiveEnabled()));
 
         options.add(UiOptionItem.from(getContext().getString(R.string.playback_notifications_fix),
                 getContext().getString(R.string.playback_notifications_fix_desc),
