@@ -50,7 +50,7 @@ class SubscriptionsFeedTest {
         assertEquals("t${R.string.material_row_continue}", state.rows[0].title)
         assertEquals("t${R.string.material_row_new}", state.rows[1].title)
         assertFalse(state.rows[0].isGrid)
-        assertFalse(state.rows[1].isGrid)
+        assertTrue(state.rows[1].isGrid)
     }
 
     @Test
@@ -89,21 +89,20 @@ class SubscriptionsFeedTest {
     }
 
     @Test
-    fun laterPagesGoToEarlierBelowAndSkipNewOnly() {
+    fun laterPagesGoToTheEndOfTheNewGridInTheirOrder() {
         val state = stateOnSubs()
         state.updateHistory(historyGroup("h1" to 50f), state.epoch)
         state.updateSection(subsGroup(VideoGroup.ACTION_APPEND, "s1", "s2"))
         // The presenter sends its group again with the next page added to it.
         state.updateSection(subsGroup(VideoGroup.ACTION_APPEND, "s1", "s2", "s3", "h1", "s4"))
-        assertEquals(listOf("continue", "new", "earlier"), state.layout())
-        assertEquals(listOf("s1", "s2"), state.ids("new"))
-        assertEquals(listOf("s3", "h1", "s4"), state.ids("earlier"))
-        assertTrue(state.rows[2].isGrid)
-        assertEquals("t${R.string.material_row_earlier}", state.rows[2].title)
+        assertEquals(listOf("continue", "new"), state.layout())
+        assertEquals(listOf("s1", "s2", "s3", "h1", "s4"), state.ids("new"))
+        assertTrue(state.rows[1].isGrid)
+        assertEquals("t${R.string.material_row_new}", state.rows[1].title)
     }
 
     @Test
-    fun aPageThatBringsNothingNewMakesNoEarlierRow() {
+    fun aPageThatBringsNothingNewAddsNoRow() {
         val state = stateOnSubs()
         state.updateSection(subsGroup(VideoGroup.ACTION_APPEND, "s1", "s2"))
         state.updateSection(subsGroup(VideoGroup.ACTION_APPEND, "s1", "s2"))
@@ -111,25 +110,34 @@ class SubscriptionsFeedTest {
     }
 
     @Test
-    fun historyArrivingAfterPagingLeavesNewAndEarlierAsTheyAre() {
+    fun historyArrivingAfterPagingKeepsTheWholeGrid() {
         val state = stateOnSubs()
         state.updateSection(subsGroup(VideoGroup.ACTION_APPEND, "s1", "s2"))
+        val grid = state.rows[0]
         state.updateSection(subsGroup(VideoGroup.ACTION_APPEND, "s3", "s4"))
         state.updateHistory(historyGroup("s3" to 30f, "s1" to 30f), state.epoch)
-        assertEquals(listOf("continue", "new", "earlier"), state.layout())
+        assertEquals(listOf("continue", "new"), state.layout())
         assertEquals(listOf("s3", "s1"), state.ids("continue"))
-        assertEquals(listOf("s1", "s2"), state.ids("new"))
-        assertEquals(listOf("s3", "s4"), state.ids("earlier"))
+        assertEquals(listOf("s1", "s2", "s3", "s4"), state.ids("new"))
+        assertSame(grid, state.rows[1])
     }
 
     @Test
-    fun earlierKeepsAVideoThatIsAlsoInContinue() {
+    fun theGridKeepsALaterVideoThatIsAlsoInContinue() {
         val state = stateOnSubs()
         state.updateSection(subsGroup(VideoGroup.ACTION_APPEND, "s1"))
         state.updateSection(subsGroup(VideoGroup.ACTION_APPEND, "s2"))
         state.updateHistory(historyGroup("s2" to 30f), state.epoch)
-        assertEquals(listOf("continue", "new", "earlier"), state.layout())
-        assertEquals(listOf("s2"), state.ids("earlier"))
+        assertEquals(listOf("continue", "new"), state.layout())
+        assertEquals(listOf("s1", "s2"), state.ids("new"))
+    }
+
+    @Test
+    fun onlyTheFirstPageOfTheGridIsTheFirstPageOfTheTab() {
+        val state = stateOnSubs()
+        state.updateSection(subsGroup(VideoGroup.ACTION_APPEND, "s1", "s2"))
+        state.updateSection(subsGroup(VideoGroup.ACTION_APPEND, "s3"))
+        assertEquals(2, state.rows[0].firstPage)
     }
 
     @Test
@@ -138,7 +146,7 @@ class SubscriptionsFeedTest {
         state.updateSection(subsGroup(VideoGroup.ACTION_APPEND, "s1"))
         state.updateSection(subsGroup(VideoGroup.ACTION_APPEND, "s2"))
         state.updateSection(subsGroup(VideoGroup.ACTION_APPEND, "s3"))
-        assertEquals(listOf("s2", "s3"), state.ids("earlier"))
+        assertEquals(listOf("s1", "s2", "s3"), state.ids("new"))
     }
 
     @Test
@@ -168,8 +176,7 @@ class SubscriptionsFeedTest {
         state.updateHistory(historyGroup("h1" to 50f, "h9" to 20f), state.epoch)
         state.updateSection(subsGroup(VideoGroup.ACTION_APPEND, "s1", "s2", "s3"))
         assertEquals(listOf("h9"), state.ids("continue"))
-        assertEquals(listOf("s2"), state.ids("new"))
-        assertEquals(listOf("s3"), state.ids("earlier"))
+        assertEquals(listOf("s2", "s3"), state.ids("new"))
     }
 
     @Test
@@ -238,8 +245,8 @@ class SubscriptionsFeedTest {
         assertNull(state.takeMoreRequest(state.rows[0]))
         assertEquals("s2", state.takeMoreRequest(state.rows[1])?.videoId)
         state.updateSection(subsGroup(VideoGroup.ACTION_APPEND, "s3"))
-        assertNull(state.takeMoreRequest(state.rows[1]))
-        assertEquals("s3", state.takeMoreRequest(state.rows[2])?.videoId)
+        assertNull(state.takeMoreRequest(state.rows[0]))
+        assertEquals("s3", state.takeMoreRequest(state.rows[1])?.videoId)
     }
 
     @Test
@@ -262,16 +269,15 @@ class SubscriptionsFeedTest {
     }
 
     @Test
-    fun theLastFeedRowAsksAsSoonAsACardIsFocused() {
+    fun theFeedGridPagesAsAGridAndContinueOnlyWhenAlone() {
         val state = stateOnSubs()
         state.updateHistory(historyGroup("h1" to 50f), state.epoch)
+        assertTrue(state.rows[0].eager)
         state.updateSection(subsGroup(VideoGroup.ACTION_APPEND, "s1", "s2"))
         assertFalse(state.rows[0].eager)
-        assertTrue(state.rows[1].eager)
-        state.updateSection(subsGroup(VideoGroup.ACTION_APPEND, "s1", "s2", "s3"))
+        assertFalse(state.rows[0].pageable)
         assertFalse(state.rows[1].eager)
-        assertFalse(state.rows[2].eager)
-        assertTrue(state.rows[2].pageable)
+        assertTrue(state.rows[1].pageable)
     }
 
     @Test
@@ -295,14 +301,14 @@ class SubscriptionsFeedTest {
     }
 
     @Test
-    fun emptyingEarlierLetsNewAskAgain() {
+    fun removingALaterVideoKeepsTheGridPaging() {
         val state = stateOnSubs()
         state.updateSection(subsGroup(VideoGroup.ACTION_APPEND, "s1"))
         state.updateSection(subsGroup(VideoGroup.ACTION_APPEND, "s1", "s2"))
         state.updateSection(VideoGroup.from(listOf(video("s2"))).apply { setAction(VideoGroup.ACTION_REMOVE) })
         assertEquals(listOf("new"), state.layout())
+        assertEquals(listOf("s1"), state.ids("new"))
         assertTrue(state.rows[0].pageable)
-        assertTrue(state.rows[0].eager)
     }
 
     @Test

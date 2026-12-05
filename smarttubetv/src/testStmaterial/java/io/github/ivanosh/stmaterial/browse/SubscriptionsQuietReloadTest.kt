@@ -32,7 +32,7 @@ class SubscriptionsQuietReloadTest {
     private fun BrowseState.layout() = rows.map { it.id }
     private fun BrowseState.ids(id: String) = rows.first { it.id == id }.videos.map { it.videoId }
 
-    /** Loaded with history h1 (50 percent), feed s1 h1 s2, and a second page s3 in "Earlier". */
+    /** Loaded with history h1 (50 percent), feed s1 h1 s2, and a second page s3 at the end of the grid. */
     private fun loaded(): BrowseState = state().also { state ->
         state.updateHistory(historyOf("h1" to 50f), state.epoch)
         state.updateSection(feed(VideoGroup.ACTION_REPLACE, "s1", "h1", "s2"))
@@ -44,11 +44,12 @@ class SubscriptionsQuietReloadTest {
     @Test
     fun swapReplacesTheGridPagesAndAsksForTheHistoryOnce() {
         val state = loaded()
-        assertEquals(listOf("continue", "new", "earlier"), state.layout())
+        assertEquals(listOf("continue", "new"), state.layout())
+        assertEquals(listOf("s1", "h1", "s2", "s3"), state.ids("new"))
         val epoch = state.epoch
         assertTrue(state.beginQuietReload())
         state.updateSection(feed(VideoGroup.ACTION_REPLACE))
-        assertEquals(listOf("continue", "new", "earlier"), state.layout())
+        assertEquals(listOf("s1", "h1", "s2", "s3"), state.ids("new"))
         assertTrue(loads.isEmpty())
         state.updateSection(feed(VideoGroup.ACTION_APPEND, "n1", "s1", "h1"))
         assertEquals(listOf(epoch), loads)
@@ -56,10 +57,10 @@ class SubscriptionsQuietReloadTest {
         assertEquals(listOf("continue", "new"), state.layout())
         assertEquals(listOf("n1", "s1", "h1"), state.ids("new"))
         assertFalse(state.quiet)
-        // The next page of the new answer makes Earlier again, and not with the old videos.
+        // The next page of the new answer goes to the end of the grid, and not with the old videos.
         state.updateSection(feed(VideoGroup.ACTION_APPEND, "s4"))
-        assertEquals(listOf("continue", "new", "earlier"), state.layout())
-        assertEquals(listOf("s4"), state.ids("earlier"))
+        assertEquals(listOf("continue", "new"), state.layout())
+        assertEquals(listOf("n1", "s1", "h1", "s4"), state.ids("new"))
     }
 
     @Test
@@ -81,7 +82,7 @@ class SubscriptionsQuietReloadTest {
         state.beginQuietReload()
         state.updateHistory(historyOf("h2" to 30f), state.epoch)
         assertEquals(listOf("h2"), state.ids("continue"))
-        assertEquals(listOf("s1", "h1", "s2"), state.ids("new"))
+        assertEquals(listOf("s1", "h1", "s2", "s3"), state.ids("new"))
         state.updateSection(feed(VideoGroup.ACTION_REPLACE, "n1", "h2"))
         assertEquals(listOf("continue", "new"), state.layout())
         assertEquals(listOf("h2"), state.ids("continue"))
@@ -92,7 +93,7 @@ class SubscriptionsQuietReloadTest {
     fun videosTheUserRemovedStayGoneAcrossTheReload() {
         val state = loaded()
         state.updateSection(feed(VideoGroup.ACTION_REMOVE, "s2", "h1"))
-        assertEquals(listOf("continue", "new", "earlier").filter { it != "continue" }, state.layout())
+        assertEquals(listOf("new"), state.layout())
         state.beginQuietReload()
         state.updateSection(feed(VideoGroup.ACTION_REPLACE, "n1", "s2", "s1", "h1"))
         assertEquals(listOf("n1", "s1"), state.ids("new"))
@@ -142,13 +143,13 @@ class SubscriptionsQuietReloadTest {
     }
 
     @Test
-    fun continueAndNewAreTheFirstPageButEarlierIsNot() {
+    fun continueAndTheFirstPageOfTheGridAreTheFirstPageButLaterPagesAreNot() {
         val state = loaded()
         state.onCardFocused(FocusKey("continue", "h1"), 0)
         assertTrue(state.canQuietReload())
         state.onCardFocused(FocusKey("new", "s2"), 1)
         assertTrue(state.canQuietReload())
-        state.onCardFocused(FocusKey("earlier", "s3"), 2)
+        state.onCardFocused(FocusKey("new", "s3"), 1)
         assertFalse(state.canQuietReload())
         assertFalse(state.beginQuietReload())
         assertNull(state.pendingFocus)

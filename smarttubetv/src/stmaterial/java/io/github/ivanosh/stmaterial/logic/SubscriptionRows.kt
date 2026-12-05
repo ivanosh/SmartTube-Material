@@ -10,7 +10,6 @@ data class RowModel(val id: String, val titleRes: Int, val ids: List<String>)
 object SubscriptionRowIds {
     const val CONTINUE = "continue"
     const val NEW = "new"
-    const val EARLIER = "earlier"
 }
 
 /** The history as it is once [id] is marked as watched: a full bar, which [buildRows] keeps out of "Continue watching". */
@@ -22,7 +21,7 @@ private const val CONTINUE_MAX_PCT = 95
 
 /**
  * "Continue watching" is the history with 5 to 95 percent watched. "New in subscriptions" is the first page of the
- * subscriptions as it is: a started video stays in its place there with its progress, so a new video never seems to
+ * subscriptions as it is (later pages are added below it by the screen): a started video stays in its place there with its progress, so a new video never seems to
  * vanish (owner's choice, 2026-11-02). A row without videos is not made.
  */
 fun buildRows(subscriptions: List<VideoItem>, history: List<VideoItem>): List<RowModel> {
