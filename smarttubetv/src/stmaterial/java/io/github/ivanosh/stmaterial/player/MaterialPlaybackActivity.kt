@@ -51,7 +51,6 @@ import io.github.ivanosh.stmaterial.logic.SkipTarget
 import io.github.ivanosh.stmaterial.logic.chooseChip
 import io.github.ivanosh.stmaterial.logic.skipJumpTo
 import io.github.ivanosh.stmaterial.logic.skipTargetAt
-import io.github.ivanosh.stmaterial.logic.SkipChip
 import io.github.ivanosh.stmaterial.logic.SkipLedger
 import io.github.ivanosh.stmaterial.logic.SkipSpan
 import io.github.ivanosh.stmaterial.logic.SEEK_DEBOUNCE_MS

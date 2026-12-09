@@ -17,9 +17,9 @@ object Sections {
     )
 
     /**
- * Shorts and Channels are excluded from v1 (Channels is a two-pane multi-grid the browse screen does not
- * support); Settings is an icon outside the tab count.
- */
+     * Shorts and Channels are excluded from v1 (Channels is a two-pane multi-grid the browse screen does not
+     * support); Settings is an icon outside the tab count.
+     */
     val HIDDEN_ADDABLE: List<Int> = listOf(
         MediaGroup.TYPE_TRENDING,
         MediaGroup.TYPE_LIVE,
