@@ -18,3 +18,9 @@ HSPLkotlin/**->**(**)**
 Lkotlin/**;
 HSPLcom/bumptech/glide/**->**(**)**
 Lcom/bumptech/glide/**;
+# Upstream code that runs on the main thread while the player is on screen: the Quality dialog builds its options (presets,
+# formats, audio languages) in the key press that opens it, and the player's presenter and controllers run on every key.
+HSPLcom/liskovsoft/smartyoutubetv2/common/**->**(**)**
+Lcom/liskovsoft/smartyoutubetv2/common/**;
+HSPLcom/liskovsoft/smartyoutubetv2/tv/ui/playback/**->**(**)**
+Lcom/liskovsoft/smartyoutubetv2/tv/ui/playback/**;
