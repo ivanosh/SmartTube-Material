@@ -31,7 +31,14 @@ import androidx.compose.runtime.withFrameNanos
 import io.github.ivanosh.stmaterial.logic.panelLayoutOpen
 import androidx.compose.ui.draw.CacheDrawScope
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.Brush
+import android.graphics.Bitmap
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.roundToInt
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
@@ -147,10 +154,10 @@ fun PlayerOverlay(state: PlayerOverlayState) {
                     }
                     .fillMaxWidth()
                     .drawWithCache {
-                        // State is read in the cache block: the gradient is built when the layout or the open row changes,
+                        // State is read in the cache block: the ramp is built when the layout or the open row changes,
                         // and the bar's redraw at every tick only draws it.
-                        val brush = scrimBrush(state.barTopPx, state.focus == PanelFocus.CHAPTERS || state.focus == PanelFocus.DESCRIPTION || state.focus == PanelFocus.UPNEXT)
-                        onDrawBehind { drawScrim(brush) }
+                        val scrim = scrimRamp(state.barTopPx, state.focus == PanelFocus.CHAPTERS || state.focus == PanelFocus.DESCRIPTION || state.focus == PanelFocus.UPNEXT)
+                        onDrawBehind { drawScrim(scrim) }
                     }
                     .padding(start = 58.dp, end = 58.dp, top = 36.dp, bottom = 40.dp)
             ) {
@@ -193,27 +200,44 @@ private const val ScrimSteps = 10
 private fun ease(t: Float) = t * t * (3 - 2 * t)
 
 /**
- * One gradient, from clear [ScrimFade] above the panel to 92% of the background at the top of the seek bar ([barTop], in the
- * panel), flat below. The stops are one eased curve sampled in steps. Built again only when the layout changes.
+ * The scrim: clear [ScrimFade] above the panel, rising to 92% of the background at the top of the seek bar ([barTop], in the
+ * panel), flat below. The rise is one eased curve sampled in [ScrimSteps] steps, straight between them, as a gradient's stops
+ * would draw it. It is a bitmap one pixel wide, stretched across the screen, and the flat part a plain rectangle: the same
+ * ramp as a gradient shader cost about 13 ms of GPU in every frame of the open panel on a Chromecast with Google TV, the
+ * bitmap almost none. Built again only when the layout changes.
  */
-private fun CacheDrawScope.scrimBrush(barTop: Float, rowOpen: Boolean): ScrimBrush {
+private fun CacheDrawScope.scrimRamp(barTop: Float, rowOpen: Boolean): ScrimRamp {
     val fade = ScrimFade.toPx() + (if (rowOpen) ScrimRowExtra.toPx() else 0f)
     val total = size.height + fade
     val rampEnd = ((fade + barTop) / total).coerceIn(0.2f, 1f)
-    val stops = Array(ScrimSteps + 2) { i ->
-        if (i > ScrimSteps) 1f to Palette.Background.copy(alpha = ScrimPeak)
-        else {
-            val t = i / ScrimSteps.toFloat()
-            rampEnd * t to Palette.Background.copy(alpha = ScrimPeak * ease(t))
-        }
-    }
-    return ScrimBrush(Brush.verticalGradient(colorStops = stops, startY = -fade, endY = size.height), fade, total)
+    val height = (rampEnd * total).roundToInt().coerceAtLeast(1)
+    val pixels = IntArray(height) { y -> Palette.Background.copy(alpha = scrimAlpha((y + 0.5f) / height)).toArgb() }
+    val column = Bitmap.createBitmap(1, height, Bitmap.Config.ARGB_8888)
+    column.setPixels(pixels, 0, 1, 0, 0, 1, height)
+    return ScrimRamp(column.asImageBitmap(), fade.roundToInt())
 }
 
-private class ScrimBrush(val brush: Brush, val fade: Float, val total: Float)
+/** The alpha at [t] of the rise, 0 at its top and 1 at the bar: the eased curve, straight between its [ScrimSteps] samples. */
+private fun scrimAlpha(t: Float): Float {
+    val at = t.coerceIn(0f, 1f) * ScrimSteps
+    val i = at.toInt().coerceAtMost(ScrimSteps - 1)
+    val from = ScrimPeak * ease(i / ScrimSteps.toFloat())
+    val to = ScrimPeak * ease((i + 1) / ScrimSteps.toFloat())
+    return from + (to - from) * (at - i)
+}
 
-private fun DrawScope.drawScrim(scrim: ScrimBrush) {
-    drawRect(scrim.brush, Offset(0f, -scrim.fade), Size(size.width, scrim.total))
+private class ScrimRamp(val column: ImageBitmap, val fade: Int)
+
+private val ScrimFlat = Palette.Background.copy(alpha = ScrimPeak)
+
+private fun DrawScope.drawScrim(scrim: ScrimRamp) {
+    val rise = scrim.column.height
+    drawImage(
+        scrim.column, IntOffset.Zero, IntSize(1, rise), IntOffset(0, -scrim.fade), IntSize(size.width.roundToInt(), rise),
+        filterQuality = FilterQuality.Low,
+    )
+    val flatTop = (rise - scrim.fade).toFloat()
+    if (flatTop < size.height) drawRect(ScrimFlat, Offset(0f, flatTop), Size(size.width, size.height - flatTop))
 }
 
 /** A hidden panel is invisible, and it leaves only its bottom margin, so that the chip does not float. Read in layout, so no composition follows. */
