@@ -12,6 +12,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.presenters.AddDevicePresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.PlaybackPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.SignInPresenter;
+import com.liskovsoft.smartyoutubetv2.common.app.presenters.service.SidebarService;
 import com.liskovsoft.smartyoutubetv2.common.app.views.PlaybackView;
 import com.liskovsoft.smartyoutubetv2.common.app.views.ViewManager;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
@@ -283,7 +284,7 @@ public class ScreensaverManager {
 
         // Disable screensaver on certain circumstances
         // Fix screen off before the video started
-        if (show && (isPlaying() || isSigning() || getGeneralData().isScreensaverDisabled() || (mMode == MODE_SCREEN_OFF && getPosition() == 0))) {
+        if (show && (isPlaying() || isSigning() || isScreenAlwaysOn() || (mMode == MODE_SCREEN_OFF && getPosition() == 0))) {
             Helpers.disableScreensaver(activity);
             return;
         }
@@ -293,6 +294,15 @@ public class ScreensaverManager {
         } else {
             Helpers.disableScreensaver(activity);
         }
+    }
+
+    /**
+     * MATERIAL: the screen is kept on only while a video plays (or sign-in shows a code), so the TV can sleep in the
+     * browse screens and in a paused or finished player. "Disable screensaver" keeps it on everywhere in other flavors.
+     */
+    private boolean isScreenAlwaysOn() {
+        Activity activity = mActivity.get();
+        return activity != null && getGeneralData().isScreensaverDisabled() && !SidebarService.instance(activity).isMaterialUi();
     }
 
     private boolean isPlaying() {

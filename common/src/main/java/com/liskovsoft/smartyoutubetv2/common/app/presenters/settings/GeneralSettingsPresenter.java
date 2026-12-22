@@ -562,9 +562,11 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
     private void appendMiscCategory(AppDialogPresenter settingsPresenter) {
         List<OptionItem> options = new ArrayList<>();
 
-        options.add(UiOptionItem.from(getContext().getString(R.string.disable_screensaver),
-                option -> mGeneralData.setScreensaverDisabled(option.isSelected()),
-                mGeneralData.isScreensaverDisabled()));
+        if (!mSidebarService.isMaterialUi()) { // MATERIAL: the screen stays on only while a video plays
+            options.add(UiOptionItem.from(getContext().getString(R.string.disable_screensaver),
+                    option -> mGeneralData.setScreensaverDisabled(option.isSelected()),
+                    mGeneralData.isScreensaverDisabled()));
+        }
 
         options.add(UiOptionItem.from(getContext().getString(R.string.multi_profiles),
                 option -> {
