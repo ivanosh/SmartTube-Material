@@ -198,6 +198,7 @@ public class BackupAndRestoreManager implements MotherActivity.OnPermissions {
         if (mFilesDir.isDirectory() && !FileHelpers.isEmpty(mFilesDir)) {
             File destination = new File(target, mFilesDir.getName());
             FileHelpers.copy(mFilesDir, destination, file -> !BackupExclusions.isSignInFile(file), dir -> Helpers.equalsAny(dir.getName(), Utils.BACKUP_DIRS)); // MATERIAL: no tokens on shared storage
+            BackupExclusions.removeKeptTokens(destination); // MATERIAL: nor the access token and poToken kept for the next run
         }
     }
 

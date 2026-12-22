@@ -68,6 +68,41 @@ public class BackupTokenProtectionTest {
     }
 
     @Test
+    public void backupToDirDropsTheKeptTokensButKeepsTheRestOfMediaServiceData() throws Exception {
+        String[] fields = new String[29];
+        for (int i = 0; i < fields.length; i++) {
+            fields[i] = "f" + i;
+        }
+        fields[27] = "{\"header\":\"Bearer secret-access\"}";
+        fields[28] = "{\"poToken\":\"secret-po\"}";
+        File data = new File(mContext.getFilesDir(), "global_prefs/media_service_data");
+        data.getParentFile().mkdirs();
+        try (FileWriter writer = new FileWriter(data)) {
+            writer.write(com.liskovsoft.sharedutils.helpers.Helpers.mergeData((Object[]) fields));
+        }
+
+        File target = Files.createTempDirectory("backup").toFile();
+        new BackupAndRestoreManager(mContext).backupToDir(target);
+
+        String copy = new String(Files.readAllBytes(new File(target, "files/global_prefs/media_service_data").toPath()));
+        String[] split = com.liskovsoft.sharedutils.helpers.Helpers.splitData(copy);
+        assertFalse(copy.contains("secret"));
+        assertEquals(null, com.liskovsoft.sharedutils.helpers.Helpers.parseStr(split, 27));
+        assertEquals(null, com.liskovsoft.sharedutils.helpers.Helpers.parseStr(split, 28));
+        assertEquals("f26", split[26]);
+        assertEquals("f2", split[2]);
+        // The app's own copy keeps them
+        assertTrue(new String(Files.readAllBytes(data.toPath())).contains("secret-access"));
+    }
+
+    @Test
+    public void withoutKeptTokensLeavesDataWithoutThemAlone() {
+        String old = com.liskovsoft.sharedutils.helpers.Helpers.mergeData("a", "b", "c");
+        assertEquals(old, BackupExclusions.withoutKeptTokens(old));
+        assertEquals(null, BackupExclusions.withoutKeptTokens(null));
+    }
+
+    @Test
     public void cancelRemovesJobWhenFrequencyIsNone() throws Exception {
         GeneralData.instance(mContext).setLocalDriveBackupFreqDays(1);
         LocalDriveBackupWorker.schedule(mContext);
